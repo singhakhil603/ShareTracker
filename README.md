@@ -1,34 +1,80 @@
-# ShareTracker — first working flow
+# ShareTracker
 
-This is the smallest useful version of ShareTracker: choose a local file, upload it to your Google Drive, make it **anyone with the link can view**, and copy the resulting link.
+ShareTracker is a personal Google Drive sharing desk: upload a file, choose how its link works, save the share in one workspace, and keep the context and access controls close at hand.
 
-Before uploading, choose one of four public-link permissions: viewer, protected viewer (Google hides download/print/copy controls), commenter, or editor. Be particularly careful with editor: anyone who receives that link can change the real Drive file.
+> Upload once. Share with context. Keep control.
 
-## What this version deliberately does not do
+## What it does today
 
-- Keep sharing notes or a history
-- Let you change/revoke sharing after creation
-- Work as a browser extension
-- Store files on a ShareTracker server (the file goes directly from your browser to Google Drive)
+- Uploads a local file directly to your Google Drive.
+- Creates a non-searchable “anyone with the link” share link.
+- Lets you choose Viewer, Protected viewer, Commenter, or Editor access.
+- Supports protected viewing, which asks Google Drive to disable normal download, print, and copy controls for readers.
+- Detects the same file contents before upload, even if its filename changed.
+- Saves each share in exactly one workspace, such as General or Job applications.
+- Stores a visible note alongside each share, such as `Acme — product designer application`.
+- Lets you copy links, change public access, revoke a public link, and remove a revoked record from the local register.
 
-## One-time Google setup
+## The sharing model
 
-Google needs to know that this page is allowed to ask for access to *your* Drive. This is called an **OAuth client ID**. It identifies the application; it is not a password or secret.
+```text
+Local file
+  → Google Drive upload
+  → choose public-link permission
+  → save in one workspace
+  → copy link and retain context
+```
+
+Revoking a link removes its public Google Drive permission. It does **not** delete the file from Google Drive.
+
+## Current boundaries
+
+This is an early, local-first version:
+
+- Files are stored in the Google account you connect; ShareTracker does not store file contents.
+- Workspaces, notes, and the sharing register currently live in this browser’s local storage. They do not yet sync across devices.
+- The Google OAuth setup is currently intended for local development and approved test users.
+- “Protected viewer” reduces ordinary download, print, and copy options in Google Drive, but cannot prevent screenshots or manual reproduction of content.
+
+## Run locally
+
+### 1. Create Google OAuth credentials
+
+Google needs an OAuth client ID to know that this page is allowed to request access to your Drive. The client ID identifies the app; it is not a password.
 
 1. In [Google Cloud Console](https://console.cloud.google.com/), create a project called `ShareTracker`.
-2. In **APIs & Services → Library**, enable **Google Drive API**.
-3. Configure the **OAuth consent screen**. Choose External, select yourself as a test user, and add the `drive.file` scope.
-4. In **Credentials**, create an **OAuth client ID** for a **Web application**.
-5. Add the exact address where this app will run to **Authorized JavaScript origins**: `http://localhost:8000`.
-6. Copy `config.example.js` to `config.js`, then paste the client ID into `config.js`. This local configuration file is intentionally excluded from GitHub.
-7. Serve this folder locally—do not open `index.html` directly, because Google sign-in requires a web address. In Terminal, from this folder, run `node server.js`, then open `http://localhost:8000`.
+2. Enable the **Google Drive API** in **APIs & Services → Library**.
+3. Configure the OAuth consent screen, choose External, add yourself as a test user, and request the `drive.file` scope.
+4. Create an OAuth client ID for a **Web application**.
+5. Add `http://localhost:8000` under **Authorized JavaScript origins**.
 
-After that, choose a file, click the button, approve Google’s permission screen, then copy the generated link.
+### 2. Add your local configuration
 
-## Why Google asks for permission
+Copy `config.example.js` to `config.js`, then paste your Google OAuth client ID between the quotes.
 
-The app requests `drive.file`: permission to create and manage files that ShareTracker creates or that you choose with the app. It needs that permission to upload the file and change its sharing setting.
+`config.js` is intentionally ignored by Git. Never put a Google OAuth client secret in browser code or commit it to a repository.
 
-## Important privacy limitation
+### 3. Start the local app
 
-“Anyone with the link can view” makes the file available to every person who obtains that link. It is excellent for the intended first flow, but is not appropriate for confidential files.
+From this folder, run:
+
+```bash
+node server.js
+```
+
+Then open [http://localhost:8000](http://localhost:8000).
+
+## Security choices
+
+- Uses Google’s narrow `drive.file` permission instead of broad access to every Drive file.
+- Applies protected-view restrictions before creating a public link.
+- Treats revocation as access removal, not file deletion.
+- Keeps local configuration out of Git through `.gitignore`.
+
+## Next steps
+
+- Persistent user accounts and records
+- Secure production Google OAuth setup
+- Vercel deployment
+- Privacy Policy and Terms of Service
+- Public beta and browser-extension workflow
