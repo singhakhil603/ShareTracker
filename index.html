@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ShareTracker</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="config.js"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <main class="shell">
+      <section class="intro" aria-labelledby="page-title">
+        <h1 id="page-title">Upload once.<br />Share with context.<br />Keep control.</h1>
+        <p class="subhead">Upload a file to Google Drive, choose how the link works, save it to a workspace, and keep its note and access in one place.</p>
+      </section>
+
+      <section class="share-card" aria-labelledby="share-heading">
+        <div class="card-heading">
+          <div>
+            <p class="step">STEP 01</p>
+            <h2 id="share-heading">Choose a file</h2>
+          </div>
+          <span id="connection-status" class="status" aria-live="polite">Google Drive not connected</span>
+        </div>
+
+        <label id="drop-zone" class="drop-zone" for="file-input">
+          <input id="file-input" type="file" />
+          <span class="file-icon" aria-hidden="true">↑</span>
+          <span class="drop-title">Drop a file here</span>
+          <span class="drop-hint">or choose one from your computer</span>
+          <span id="file-name" class="file-name" aria-live="polite"></span>
+        </label>
+
+        <section id="duplicate-notice" class="duplicate-notice" aria-live="polite" hidden>
+          <p class="step">FILE ALREADY KNOWN</p>
+          <h3>This exact file was already uploaded.</h3>
+          <p id="duplicate-details"></p>
+          <div class="duplicate-actions">
+            <button id="use-existing-link" class="secondary-button" type="button">Copy existing link</button>
+            <button id="upload-anyway" class="text-button" type="button">Upload again anyway</button>
+          </div>
+        </section>
+
+        <div class="share-rule">
+          <div>
+            <p class="step">STEP 02</p>
+            <h2>Sharing setting</h2>
+          </div>
+          <label class="permission-picker" for="permission-select">
+            <span class="globe" aria-hidden="true">◎</span>
+            <select id="permission-select">
+              <option value="viewer">Anyone with the link can view</option>
+              <option value="protected-viewer">View — no download, print, or copy</option>
+              <option value="commenter">Anyone with the link can comment</option>
+              <option value="editor">Anyone with the link can edit</option>
+            </select>
+          </label>
+        </div>
+        <p id="permission-description" class="permission-description">Best for sharing a document that people only need to read.</p>
+        <p id="editor-warning" class="editor-warning" role="alert" hidden><strong>Be careful:</strong> anyone who gets this link will be able to change the real file in your Google Drive.</p>
+
+        <div class="workspace-rule">
+          <label for="workspace-select"><span class="step">STEP 03</span><strong>Save this share in</strong></label>
+          <select id="workspace-select" aria-label="Save this share in"></select>
+        </div>
+        <div class="note-rule">
+          <label for="note-input"><strong>Note</strong> <span>(optional)</span></label>
+          <input id="note-input" type="text" maxlength="180" placeholder="e.g. Acme — product designer application" autocomplete="off" />
+        </div>
+
+        <button id="upload-button" class="primary-button" type="button" disabled>Connect Google Drive to continue</button>
+        <p id="helper-text" class="helper" aria-live="polite">Your file will be uploaded to the Google account you choose.</p>
+
+        <div id="result" class="result" hidden>
+          <p class="step">READY TO SHARE</p>
+          <label for="share-link">Your share link</label>
+          <div class="link-row">
+            <input id="share-link" type="url" readonly />
+            <button id="copy-button" class="copy-button" type="button">Copy link</button>
+          </div>
+          <a id="open-drive-link" target="_blank" rel="noopener noreferrer">Open in Google Drive ↗</a>
+        </div>
+
+        <section id="recent-activity" class="activity" aria-labelledby="activity-heading" hidden>
+          <p class="step">QUICK SHORTCUTS</p>
+          <h2 id="activity-heading">Recent activity</h2>
+          <div id="recent-list" class="recent-list"></div>
+        </section>
+
+        <section class="workspaces" aria-labelledby="workspaces-heading">
+          <p class="step">YOUR WORKSPACES</p>
+          <h2 id="workspaces-heading">Where your shares live</h2>
+          <div id="workspace-buttons" class="workspace-buttons"></div>
+        </section>
+
+        <dialog id="workspace-register-dialog" class="workspace-dialog" aria-labelledby="history-heading">
+        <section id="recent-history" class="history" aria-labelledby="history-heading" hidden>
+          <div class="history-heading">
+            <div>
+              <p id="workspace-kicker" class="step">WORKSPACE</p>
+              <h2 id="history-heading">Sharing register</h2>
+            </div>
+            <button id="close-workspace" class="secondary-button" type="button">Close</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>File</th><th>Note</th><th>Access</th><th>Created</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="history-list"></tbody>
+            </table>
+          </div>
+        </section>
+        </dialog>
+      </section>
+
+      <p class="privacy-note">You approve access through Google. ShareTracker does not receive or store your Google password.</p>
+    </main>
+
+    <dialog id="delete-entry-dialog" aria-labelledby="delete-entry-title">
+      <form method="dialog">
+        <p class="step">REMOVE FROM SHARETRACKER</p>
+        <h2 id="delete-entry-title">Delete this table entry?</h2>
+        <p>This removes the record from this browser only. It will not delete the file from Google Drive or restore public access.</p>
+        <label class="dialog-check"><input id="skip-delete-warning" type="checkbox" /> Don’t show this confirmation again</label>
+        <div class="dialog-actions">
+          <button id="cancel-delete-entry" class="secondary-button" value="cancel" type="submit">Cancel</button>
+          <button id="confirm-delete-entry" class="danger-button" type="button">Delete entry</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="create-workspace-dialog" aria-labelledby="create-workspace-title">
+      <form id="create-workspace-form">
+        <p class="step">NEW WORKSPACE</p>
+        <h2 id="create-workspace-title">Name your workspace</h2>
+        <label class="dialog-field" for="workspace-name">For example: Job applications</label>
+        <input id="workspace-name" type="text" maxlength="50" required autocomplete="off" />
+        <p id="workspace-form-error" class="dialog-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button id="cancel-create-workspace" class="secondary-button" type="button">Cancel</button>
+          <button class="danger-button" type="submit">Create workspace</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="note-dialog" aria-labelledby="note-dialog-title">
+      <form id="note-form">
+        <p class="step">SHARE CONTEXT</p>
+        <h2 id="note-dialog-title">Edit note</h2>
+        <label class="dialog-field" for="note-editor">What should you remember about this share?</label>
+        <textarea id="note-editor" rows="5" maxlength="600"></textarea>
+        <div class="dialog-actions note-dialog-actions">
+          <button id="delete-note" class="text-button" type="button" hidden>Delete note</button>
+          <button id="cancel-note" class="secondary-button" type="button">Cancel</button>
+          <button class="danger-button" type="submit">Save note</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

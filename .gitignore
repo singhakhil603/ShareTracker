@@ -1,0 +1,13 @@
+# Personal and deployment configuration
+config.js
+.env
+.env.*
+!.env.example
+
+# Local tooling and operating-system files
+node_modules/
+.vercel/
+.DS_Store
+
+# Supabase local development files
+supabase/.temp/
