@@ -63,6 +63,28 @@ let chosenUploadWorkspaceId = "general";
 let readyForNextFile = false;
 let recordBeingNoted;
 
+async function loadGoogleConfiguration() {
+  if (!window.SHARETRACKER_GOOGLE_CLIENT_ID) {
+    try {
+      const response = await fetch("/api/runtime-config");
+      if (response.ok) {
+        const configuration = await response.json();
+        window.SHARETRACKER_GOOGLE_CLIENT_ID = configuration.googleClientId || "";
+      }
+    } catch {
+      // Local development continues to use the ignored config.js file.
+    }
+  }
+
+  if (window.SHARETRACKER_GOOGLE_CLIENT_ID) {
+    connectionStatus.textContent = "Connect Google Drive to start";
+    initialiseTokenClient();
+  } else {
+    setMessage("Google Drive connection is not configured for this environment.", true);
+  }
+  updateButton();
+}
+
 function setMessage(message, isError = false) {
   helperText.textContent = message;
   helperText.classList.toggle("error", isError);
@@ -701,12 +723,7 @@ copyButton.addEventListener("click", async () => {
   setTimeout(() => { copyButton.textContent = "Copy link"; }, 1800);
 });
 
-if (window.SHARETRACKER_GOOGLE_CLIENT_ID) {
-  connectionStatus.textContent = "Connect Google Drive to start";
-  initialiseTokenClient();
-} else {
-  setMessage("Add your Google client ID in config.js, then refresh this page.");
-}
 updateButton();
 renderWorkspaces();
 renderHistory();
+loadGoogleConfiguration();
