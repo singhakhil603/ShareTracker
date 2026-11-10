@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ShareTracker</title>
     <link rel="stylesheet" href="styles.css" />
-    <script src="config.js"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="app.js" defer></script>
   </head>
@@ -117,14 +116,27 @@
         </dialog>
       </section>
 
+      <section class="how-it-works" aria-labelledby="how-heading">
+        <p class="step">HOW IT WORKS</p>
+        <h2 id="how-heading">Your files and records stay in your own Google Drive</h2>
+        <ol>
+          <li><strong>Upload once.</strong> Your file goes straight into your Google Drive, not to our servers.</li>
+          <li><strong>Choose how the link works.</strong> View, protected view (no download, print or copy), comment or edit, with a link that is never listed in search.</li>
+          <li><strong>Keep context.</strong> Save each share in a workspace with a note, such as “Acme — product designer application”.</li>
+          <li><strong>Stay in control on any device.</strong> Your register syncs through a file in your Drive. Change access or revoke a link from anywhere.</li>
+        </ol>
+        <p>ShareTracker uses Google's narrowest Drive permission: it can see only the files it created for you.</p>
+      </section>
+
       <p class="privacy-note">You approve access through Google. ShareTracker does not receive or store your Google password.</p>
+      <footer class="site-footer"><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></footer>
     </main>
 
     <dialog id="delete-entry-dialog" aria-labelledby="delete-entry-title">
       <form method="dialog">
         <p class="step">REMOVE FROM SHARETRACKER</p>
         <h2 id="delete-entry-title">Delete this table entry?</h2>
-        <p>This removes the record from this browser only. It will not delete the file from Google Drive or restore public access.</p>
+        <p>This removes the record from your sharing register on every synced device. It will not delete the file from Google Drive or restore public access.</p>
         <label class="dialog-check"><input id="skip-delete-warning" type="checkbox" /> Don’t show this confirmation again</label>
         <div class="dialog-actions">
           <button id="cancel-delete-entry" class="secondary-button" value="cancel" type="submit">Cancel</button>

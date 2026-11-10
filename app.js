@@ -70,7 +70,21 @@ let recordBeingNoted;
 let syncQueue = Promise.resolve();
 let syncTimer;
 
+// config.js exists only on a developer's machine (it is kept out of Git), so only ask for it there.
+// The live site gets its client ID from /api/runtime-config instead.
+function loadLocalConfiguration() {
+  if (!["localhost", "127.0.0.1"].includes(location.hostname)) return Promise.resolve();
+  return new Promise((resolve) => {
+    const script = document.createElement("script");
+    script.src = "config.js";
+    script.onload = resolve;
+    script.onerror = resolve;
+    document.head.append(script);
+  });
+}
+
 async function loadGoogleConfiguration() {
+  await loadLocalConfiguration();
   if (!window.SHARETRACKER_GOOGLE_CLIENT_ID) {
     try {
       const response = await fetch("/api/runtime-config");
