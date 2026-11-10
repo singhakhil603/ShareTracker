@@ -44,6 +44,11 @@ const deleteNote = document.querySelector("#delete-note");
 const HISTORY_KEY = "sharetracker-upload-history-v1";
 const SKIP_DELETE_WARNING_KEY = "sharetracker-skip-delete-entry-warning-v1";
 const WORKSPACES_KEY = "sharetracker-workspaces-v1";
+// Entries the user deleted, remembered so another device's copy cannot bring them back.
+const DELETED_KEY = "sharetracker-deleted-entries-v1";
+// The master copy of the register lives in this file in the user's own Google Drive.
+const REGISTER_FILE_NAME = "ShareTracker register.json";
+const syncButton = document.querySelector("#sync-button");
 
 const SHARING_OPTIONS = {
   viewer: { role: "reader", label: "Anyone with the link can view", description: "Best for sharing a document that people only need to read." },
@@ -62,6 +67,8 @@ let selectedWorkspaceId = null;
 let chosenUploadWorkspaceId = "general";
 let readyForNextFile = false;
 let recordBeingNoted;
+let syncQueue = Promise.resolve();
+let syncTimer;
 
 async function loadGoogleConfiguration() {
   if (!window.SHARETRACKER_GOOGLE_CLIENT_ID) {
@@ -77,7 +84,7 @@ async function loadGoogleConfiguration() {
   }
 
   if (window.SHARETRACKER_GOOGLE_CLIENT_ID) {
-    connectionStatus.textContent = "Connect Google Drive to start";
+    setSyncStatus("local");
     initialiseTokenClient();
   } else {
     setMessage("Google Drive connection is not configured for this environment.", true);
@@ -154,9 +161,8 @@ function initialiseTokenClient() {
         return;
       }
       accessToken = response.access_token;
-      connectionStatus.textContent = "Google Drive connected";
-      connectionStatus.classList.add("connected");
       updateButton();
+      syncRegister();
       const task = afterAuthorization;
       afterAuthorization = undefined;
       if (task) await task();
@@ -260,6 +266,16 @@ function getWorkspaces() {
 
 function saveWorkspaces(workspaces) {
   localStorage.setItem(WORKSPACES_KEY, JSON.stringify(workspaces));
+  registerChanged();
+}
+
+function getDeleted() {
+  try {
+    const deleted = JSON.parse(localStorage.getItem(DELETED_KEY) || "[]");
+    return Array.isArray(deleted) ? deleted : [];
+  } catch {
+    return [];
+  }
 }
 
 function getWorkspaceId(record) {
@@ -311,19 +327,168 @@ function showCreateWorkspaceDialog() {
 
 function saveHistory(newRecord) {
   const withoutSameFile = getHistory().filter((record) => record.fileId !== newRecord.fileId);
-  const history = [newRecord, ...withoutSameFile].slice(0, 50);
+  const history = [{ ...newRecord, updatedAt: new Date().toISOString() }, ...withoutSameFile].slice(0, 50);
   localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+  registerChanged();
 }
 
 function updateHistoryRecord(fileId, changes) {
-  const history = getHistory().map((record) => (getFileId(record) === fileId ? { ...record, ...changes } : record));
+  const updatedAt = new Date().toISOString();
+  const history = getHistory().map((record) => (getFileId(record) === fileId ? { ...record, ...changes, updatedAt } : record));
   localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+  registerChanged();
 }
 
 function deleteHistoryRecord(record) {
   const fileId = getFileId(record);
   const history = getHistory().filter((candidate) => getFileId(candidate) !== fileId);
   localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+  if (fileId) localStorage.setItem(DELETED_KEY, JSON.stringify([...new Set([...getDeleted(), fileId])]));
+  registerChanged();
+}
+
+// ---- Sync: keep the register in a file in the user's own Google Drive ----
+
+function registerChanged() {
+  if (!accessToken) {
+    setSyncStatus("local");
+    return;
+  }
+  // Wait a moment so several quick changes go up as one save.
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(syncRegister, 800);
+}
+
+function syncRegister() {
+  // Run one sync at a time, in order.
+  syncQueue = syncQueue.then(runSync);
+  return syncQueue;
+}
+
+async function runSync() {
+  if (!accessToken) return;
+  setSyncStatus("syncing");
+  try {
+    const fileId = await findRegisterFile();
+    const remote = fileId ? await downloadRegister(fileId) : {};
+    const merged = mergeRegisters(readLocalRegister(), remote);
+    writeLocalRegister(merged);
+    await uploadRegister(fileId, merged);
+    renderHistory();
+    setSyncStatus("synced");
+  } catch (error) {
+    console.error(error);
+    if (error.status === 401) {
+      // Google sign-ins expire after about an hour; ask the user to reconnect.
+      accessToken = undefined;
+      updateButton();
+    }
+    setSyncStatus("error", error.message);
+  }
+}
+
+function readLocalRegister() {
+  return { history: getHistory(), workspaces: getWorkspaces(), deleted: getDeleted() };
+}
+
+function writeLocalRegister(register) {
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(register.history));
+  localStorage.setItem(WORKSPACES_KEY, JSON.stringify(register.workspaces));
+  localStorage.setItem(DELETED_KEY, JSON.stringify(register.deleted));
+}
+
+function recordKey(record) {
+  return getFileId(record) || record.link || record.uploadedAt;
+}
+
+function recordTime(record) {
+  return Date.parse(record.updatedAt || record.revokedAt || record.uploadedAt || "") || 0;
+}
+
+// Combine this browser's copy with the Drive copy, share by share: the newest version of each wins,
+// and anything deleted on either side stays deleted.
+function mergeRegisters(local, remote) {
+  const deleted = [...new Set([...(remote.deleted || []), ...(local.deleted || [])])];
+  const newest = new Map();
+  for (const record of [...(remote.history || []), ...(local.history || [])]) {
+    const key = recordKey(record);
+    if (!key || deleted.includes(key)) continue;
+    const existing = newest.get(key);
+    if (!existing || recordTime(record) >= recordTime(existing)) newest.set(key, record);
+  }
+  // Two devices can each create a workspace with the same name. Treat them as one workspace,
+  // and pick the surviving ID the same way on every device ("general", else the smallest ID) so devices agree.
+  const allWorkspaces = [...(local.workspaces || []), ...(remote.workspaces || [])].filter((workspace) => workspace?.id && workspace?.name);
+  const sameNameKey = (workspace) => workspace.name.trim().toLocaleLowerCase();
+  const survivorByName = new Map();
+  for (const workspace of allWorkspaces) {
+    const current = survivorByName.get(sameNameKey(workspace));
+    const wins = !current || workspace.id === "general" || (current.id !== "general" && workspace.id < current.id);
+    if (wins) survivorByName.set(sameNameKey(workspace), workspace);
+  }
+  const workspaces = [];
+  for (const workspace of allWorkspaces) {
+    const survivor = survivorByName.get(sameNameKey(workspace));
+    if (!workspaces.includes(survivor)) workspaces.push(survivor);
+  }
+  const survivorId = (id) => {
+    const workspace = allWorkspaces.find((candidate) => candidate.id === id);
+    return workspace ? survivorByName.get(sameNameKey(workspace)).id : id;
+  };
+
+  const history = [...newest.values()]
+    .map((record) => (record.workspaceId ? { ...record, workspaceId: survivorId(record.workspaceId) } : record))
+    .sort((a, b) => (Date.parse(b.uploadedAt) || 0) - (Date.parse(a.uploadedAt) || 0) || String(recordKey(a)).localeCompare(String(recordKey(b))));
+  return { version: 1, history, workspaces, deleted };
+}
+
+async function findRegisterFile() {
+  // The drive.file permission only lets ShareTracker see files it created, so this finds our register and nothing else.
+  const query = encodeURIComponent(`name = '${REGISTER_FILE_NAME}' and trashed = false`);
+  const orderBy = encodeURIComponent("modifiedTime desc");
+  const response = await fetch(`https://www.googleapis.com/drive/v3/files?q=${query}&orderBy=${orderBy}&pageSize=1&fields=files(id)`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  const data = await readResponse(response);
+  return data.files?.[0]?.id;
+}
+
+async function downloadRegister(fileId) {
+  const response = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  const register = await readResponse(response);
+  return register && typeof register === "object" ? register : {};
+}
+
+async function uploadRegister(fileId, register) {
+  const content = JSON.stringify({ ...register, savedAt: new Date().toISOString() }, null, 2);
+  if (!fileId) {
+    // First sync for this Google account: create the register file, which also carries over this browser's records.
+    await createDriveFile(new File([content], REGISTER_FILE_NAME, { type: "application/json" }));
+    return;
+  }
+  const response = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media&fields=id`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: content,
+  });
+  await readResponse(response);
+}
+
+function setSyncStatus(state, detail) {
+  const states = {
+    local: { text: "Saved in this browser only", button: "Connect to sync" },
+    syncing: { text: "Syncing your register…" },
+    synced: { text: "Drive connected · register synced", connected: true },
+    error: { text: "Register not synced", button: accessToken ? "Retry sync" : "Reconnect to sync" },
+  };
+  const view = states[state];
+  connectionStatus.textContent = view.text;
+  connectionStatus.classList.toggle("connected", Boolean(view.connected));
+  syncButton.hidden = !view.button;
+  if (view.button) syncButton.textContent = view.button;
+  if (state === "error") setMessage(`Your register did not sync: ${detail}`, true);
 }
 
 function getFileId(record) {
@@ -481,7 +646,7 @@ function saveRecordNote() {
   updateHistoryRecord(fileId, { note: noteEditor.value.trim() });
   noteDialog.close();
   renderHistory();
-  setMessage("Note saved in this browser’s sharing register.");
+  setMessage("Note saved to your sharing register.");
 }
 
 async function applyLinkPermission(fileId, role) {
@@ -569,7 +734,7 @@ function deletePendingEntry() {
   entryPendingDeletion = undefined;
   deleteEntryDialog.close();
   renderHistory();
-  setMessage("The revoked share entry was removed from this browser. The Google Drive file was not changed.");
+  setMessage("The revoked share entry was removed from your register. The Google Drive file was not changed.");
 }
 
 async function revokePublicLink(record) {
@@ -609,7 +774,9 @@ function ensureAuthorization(task) {
 async function readResponse(response) {
   if (response.ok) return response.json();
   const payload = await response.json().catch(() => ({}));
-  throw new Error(payload.error?.message || `Google Drive returned ${response.status}`);
+  const error = new Error(payload.error?.message || `Google Drive returned ${response.status}`);
+  error.status = response.status;
+  throw error;
 }
 
 fileInput.addEventListener("change", (event) => chooseFile(event.target.files[0]));
@@ -715,6 +882,13 @@ deleteNote.addEventListener("click", () => {
 
 noteDialog.addEventListener("close", () => {
   recordBeingNoted = undefined;
+});
+
+syncButton.addEventListener("click", () => ensureAuthorization(syncRegister));
+
+// Coming back to this tab picks up changes made on another device.
+window.addEventListener("focus", () => {
+  if (accessToken) syncRegister();
 });
 
 copyButton.addEventListener("click", async () => {

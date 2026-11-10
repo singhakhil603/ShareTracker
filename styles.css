@@ -11,6 +11,7 @@ h2 { margin: 5px 0 0; font-size: 1.2rem; letter-spacing: -.02em; }
 h3 { margin: 5px 0 0; font-size: 1rem; letter-spacing: -.01em; }
 .status { max-width: 200px; color: var(--muted); font-size: .8rem; line-height: 1.35; text-align: right; }
 .status.connected { color: #247348; }
+.status-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }.sync-button { font-size: .78rem; }
 .drop-zone { display: flex; min-height: 205px; margin: 24px 0; padding: 30px; border: 1.5px dashed #9aa8a0; background: #fbfcf9; align-items: center; justify-content: center; flex-direction: column; cursor: pointer; text-align: center; transition: .15s ease; }
 .drop-zone:hover, .drop-zone.dragging { border-color: var(--dark); background: var(--sage); }
 .drop-zone.has-file { border-style: solid; border-color: #78a087; background: var(--sage); }
