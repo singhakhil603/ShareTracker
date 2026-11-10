@@ -341,7 +341,8 @@ function showCreateWorkspaceDialog() {
 
 function saveHistory(newRecord) {
   const withoutSameFile = getHistory().filter((record) => record.fileId !== newRecord.fileId);
-  const history = [{ ...newRecord, updatedAt: new Date().toISOString() }, ...withoutSameFile].slice(0, 50);
+  // No cap: every share stays in the register so its public link can always be found and revoked.
+  const history = [{ ...newRecord, updatedAt: new Date().toISOString() }, ...withoutSameFile];
   localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
   registerChanged();
 }
