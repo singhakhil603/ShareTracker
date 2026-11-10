@@ -22,7 +22,10 @@
             <p class="step">STEP 01</p>
             <h2 id="share-heading">Choose a file</h2>
           </div>
-          <span id="connection-status" class="status" aria-live="polite">Google Drive not connected</span>
+          <div class="status-stack">
+            <span id="connection-status" class="status" aria-live="polite">Google Drive not connected</span>
+            <button id="sync-button" class="text-button sync-button" type="button" hidden>Connect to sync</button>
+          </div>
         </div>
 
         <label id="drop-zone" class="drop-zone" for="file-input">
