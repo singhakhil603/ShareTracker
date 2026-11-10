@@ -11,6 +11,9 @@ h2 { margin: 5px 0 0; font-size: 1.2rem; letter-spacing: -.02em; }
 h3 { margin: 5px 0 0; font-size: 1rem; letter-spacing: -.01em; }
 .status { max-width: 200px; color: var(--muted); font-size: .8rem; line-height: 1.35; text-align: right; }
 .status.connected { color: #247348; }
+.how-it-works { margin-top: 44px; }.how-it-works h2 { margin: 5px 0 14px; }.how-it-works ol { margin: 0; padding-left: 20px; }.how-it-works li { margin-bottom: 9px; color: var(--muted); font-size: .92rem; line-height: 1.5; }.how-it-works li strong { color: var(--ink); }.how-it-works p:not(.step) { color: var(--muted); font-size: .88rem; line-height: 1.5; }
+.site-footer, .legal-footer { margin-top: 18px; color: var(--muted); font-size: .82rem; text-align: center; }.site-footer a, .legal-footer a, .legal a { color: var(--dark); font-weight: 650; }
+.legal { max-width: 680px; }.legal .eyebrow a { color: var(--accent); text-decoration: none; }.legal h1 { margin-bottom: 8px; font-size: clamp(2.2rem, 6vw, 3.2rem); }.legal h2 { margin: 30px 0 8px; }.legal p, .legal li { color: var(--ink); font-size: .95rem; line-height: 1.6; }.legal ul { padding-left: 20px; }.legal li { margin-bottom: 6px; }.legal-meta { color: var(--muted) !important; font-size: .85rem !important; }.legal-lead { font-size: 1.05rem !important; }.legal code { padding: 1px 5px; background: var(--sage); font-size: .85em; }.legal-footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); }
 .status-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }.sync-button { font-size: .78rem; }
 .drop-zone { display: flex; min-height: 205px; margin: 24px 0; padding: 30px; border: 1.5px dashed #9aa8a0; background: #fbfcf9; align-items: center; justify-content: center; flex-direction: column; cursor: pointer; text-align: center; transition: .15s ease; }
 .drop-zone:hover, .drop-zone.dragging { border-color: var(--dark); background: var(--sage); }
